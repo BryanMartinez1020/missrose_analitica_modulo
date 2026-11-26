@@ -12,8 +12,10 @@
         'security/ir.model.access.csv',
         'data/cron.xml',
         'reports/analytics_report.xml',
+        'reports/stock_report.xml',
         'views/analytics_views.xml',
         'views/settings_views.xml',
+        'views/stock_report_views.xml',
         'views/menu.xml',
     ],
     'assets': {
