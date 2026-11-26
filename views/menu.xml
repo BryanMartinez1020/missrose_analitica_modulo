@@ -31,6 +31,13 @@
                   action="action_missrose_analitica_modulo"
                   sequence="20"/>
 
+        <menuitem id="miss_rose_stock_report_menu"
+                  name="Existencias"
+                  parent="missrose_analitica_modulo_menu_root"
+                  action="action_miss_rose_stock_report"
+                  groups="missrose_analitica_modulo.group_miss_rose_user"
+                  sequence="22"/>
+
         <!-- Submenu Cumpleaños -->
         <menuitem id="missrose_analitica_modulo_menu_cumpleanos"
                   name="Cumpleaños"

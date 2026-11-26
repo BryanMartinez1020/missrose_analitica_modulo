@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="paperformat_miss_rose_stock" model="report.paperformat">
+        <field name="name">Existencias de Miss Rose</field>
+        <field name="format">A4</field>
+        <field name="orientation">Portrait</field>
+        <field name="margin_top">13</field>
+        <field name="margin_bottom">13</field>
+        <field name="margin_left">12</field>
+        <field name="margin_right">12</field>
+        <field name="header_spacing">0</field>
+        <field name="dpi">96</field>
+        <field name="disable_shrinking" eval="True"/>
+    </record>
+
+    <record id="action_report_miss_rose_stock" model="ir.actions.report">
+        <field name="name">Existencias de Miss Rose</field>
+        <field name="model">miss.rose.stock.report</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="paperformat_id" ref="paperformat_miss_rose_stock"/>
+        <field name="report_name">missrose_analitica_modulo.report_stock_template</field>
+        <field name="print_report_name">'Existencias_Miss_Rose_' + object.report_type</field>
+        <field name="groups_id" eval="[(4, ref('group_miss_rose_user'))]"/>
+    </record>
+
+    <template id="report_stock_template">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="wizard">
+                <t t-set="report" t-value="wizard._stock_report_data()"/>
+                <t t-set="currency" t-value="report['currency']"/>
+                <div class="article mr-stock-report" t-att-data-oe-model="wizard._name"
+                     t-att-data-oe-id="wizard.id" t-att-data-oe-lang="wizard.env.lang">
+                    <style>
+                        .mr-stock-report { font: 10pt Arial, sans-serif; color: #1e293b; width: 100%; }
+                        .mr-stock-report h2 { font-size: 21pt; margin: 0 0 4pt; }
+                        .mr-stock-report h3 { font-size: 14pt; margin: 16pt 0 5pt; }
+                        .mr-stock-report p { margin: 0 0 12pt; color: #475569; }
+                        .mr-stock-report table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+                        .mr-stock-report thead { display: table-header-group; }
+                        .mr-stock-report tr { page-break-inside: avoid; }
+                        .mr-stock-report th, .mr-stock-report td {
+                            padding: 5pt 6pt; text-align: left; vertical-align: top;
+                            border-bottom: 1px solid #dce4ea; word-wrap: break-word;
+                        }
+                        .mr-stock-report thead th { background: #234353; color: white; }
+                        .mr-stock-report .mr-presentations th { background: #1e365d; }
+                        .mr-stock-report .mr-presentations .mr-category th { background: #e8eef6; }
+                        .mr-stock-report .mr-product-alt td { background: #f3f6fa; }
+                        .mr-stock-report .mr-product-name, .mr-stock-report .mr-subtotal { font-weight: bold; }
+                        .mr-stock-report .mr-product-total { font-weight: bold; color: #1e365d; }
+                        .mr-stock-report td.mr-product-cell { vertical-align: middle; }
+                        .mr-stock-report .mr-leftover { padding: 3pt 7pt; border-radius: 4pt; font-weight: bold; }
+                        .mr-stock-report .mr-no-leftover { background: #ddf2e5; color: #17633a; }
+                        .mr-stock-report .mr-unpriced { background: #fce7e6; color: #a8261a; }
+                        .mr-stock-report .mr-legend { margin-top: 12pt; }
+                        .mr-stock-report .mr-cards { border-spacing: 8pt 0; border-collapse: separate; margin: 4pt 0 15pt; }
+                        .mr-stock-report .mr-cards td { border: 1px solid #dfe6ef; border-left: 4pt solid #1e365d;
+                            border-radius: 7pt; padding: 9pt 10pt; background: #f3f6fa; }
+                        .mr-stock-report .mr-cards .mr-card-stock { border-left-color: #1e293b; }
+                        .mr-stock-report .mr-cards .mr-card-unpriced { border-left-color: #a8261a; }
+                        .mr-stock-report .mr-card-label { display: block; font-weight: bold; color: #5c6f89; font-size: 9pt; }
+                        .mr-stock-report .mr-card-value { display: block; margin-top: 4pt; font-size: 23pt;
+                            font-weight: bold; color: #1e365d; }
+                        .mr-stock-report .mr-card-stock .mr-card-value { color: #1e293b; }
+                        .mr-stock-report .mr-card-unpriced .mr-card-value { color: #a8261a; }
+                        .mr-stock-report .mr-presentations .mr-total td { background: #1e365d; color: white; padding: 8pt 6pt; }
+                        .mr-stock-report .mr-presentations thead th { padding: 8pt 6pt; }
+                        .mr-stock-report .mr-number { text-align: right; }
+                        .mr-stock-report .mr-amount { text-align: right; white-space: nowrap; }
+                        .mr-stock-report .mr-category { page-break-after: avoid; }
+                        .mr-stock-report .mr-category th { background: #e6eff1; color: #234353; }
+                        .mr-stock-report .mr-total td { font-weight: bold; background: #e6eff1; }
+                    </style>
+                    <t t-if="wizard.report_type == 'presentations'">
+                        <h2 style="color: #1e365d;">
+                            <span t-out="report['company'].name"/> · Productos con presentaciones
+                        </h2>
+                        <p>Moneda: <span t-out="currency.name"/> · Los envases más grandes se arman primero · El total suma solo lo que tiene precio</p>
+                        <table class="mr-cards">
+                            <tr>
+                                <td>
+                                    <span class="mr-card-label">TOTAL CON PRECIO</span>
+                                    <span class="mr-card-value" t-out="currency.symbol + ' ' + wizard._format_money(report['total'], currency)"/>
+                                </td>
+                                <td class="mr-card-stock">
+                                    <span class="mr-card-label">UNIDADES EN STOCK</span>
+                                    <span class="mr-card-value" t-out="wizard._format_quantity(report['total_units'])"/>
+                                </td>
+                                <td class="mr-card-unpriced">
+                                    <span class="mr-card-label">UNIDADES SIN PRECIO</span>
+                                    <span class="mr-card-value" t-out="wizard._format_quantity(report['unpriced_units'])"/>
+                                </td>
+                            </tr>
+                        </table>
+                        <table class="mr-presentations">
+                            <colgroup>
+                                <col style="width: 16%;"/><col style="width: 8%;"/><col style="width: 22%;"/>
+                                <col style="width: 7%;"/><col style="width: 8%;"/><col style="width: 9%;"/>
+                                <col style="width: 10%;"/><col style="width: 8%;"/><col style="width: 12%;"/>
+                            </colgroup>
+                            <thead>
+                                <tr>
+                                    <th>Producto</th><th class="mr-number">Stock</th><th>Presentación</th>
+                                    <th class="mr-number">Cant.</th><th class="mr-number">Unid. x envase</th>
+                                    <th class="mr-number">Precio x envase</th><th class="mr-number">Subtotal</th>
+                                    <th class="mr-number">Sobran</th><th class="mr-number">Total producto</th>
+                                </tr>
+                            </thead>
+                            <t t-foreach="report['sections']" t-as="section">
+                                <tbody>
+                                    <tr class="mr-category"><th colspan="9" t-out="section['name']"/></tr>
+                                </tbody>
+                                <tbody t-foreach="section['rows']" t-as="row" style="page-break-inside: avoid;">
+                                    <tr t-foreach="row[2]" t-as="line" t-att-class="'mr-product-alt' if row_index % 2 == 0 else ''">
+                                        <t t-if="line_first">
+                                            <td class="mr-product-cell mr-product-name" t-att-rowspan="len(row[2])" t-out="row[0]"/>
+                                            <td class="mr-product-cell mr-number" t-att-rowspan="len(row[2])" t-out="wizard._format_quantity(row[1])"/>
+                                        </t>
+                                        <td t-out="line[0]"/>
+                                        <td class="mr-number mr-subtotal" t-out="wizard._format_quantity(line[1]) if line[1] is not None else ''"/>
+                                        <td class="mr-number" t-out="line[2] if line[2] is not None else ''"/>
+                                        <td class="mr-amount" t-out="wizard._format_money(line[3], currency) if line[3] is not None else ('Sin precio' if line[1] else '')"/>
+                                        <td class="mr-amount mr-subtotal" t-out="wizard._format_money(line[4], currency) if line[4] is not None else ''"/>
+                                        <t t-if="line_first">
+                                            <td class="mr-product-cell mr-number" t-att-rowspan="len(row[2])">
+                                                <span t-att-class="'mr-leftover mr-unpriced' if row[4] else 'mr-leftover mr-no-leftover' if not row[3] else ''"
+                                                      t-out="wizard._format_quantity(row[3])"/>
+                                            </td>
+                                            <td class="mr-product-cell mr-amount mr-product-total" t-att-rowspan="len(row[2])"
+                                                t-out="wizard._format_money(row[5], currency)"/>
+                                        </t>
+                                    </tr>
+                                </tbody>
+                            </t>
+                            <tbody>
+                                <tr t-if="not report['sections']"><td colspan="9">No hay productos con presentaciones activas.</td></tr>
+                                <tr t-else="" class="mr-total">
+                                    <td>TOTAL GENERAL</td>
+                                    <td class="mr-number" t-out="wizard._format_quantity(report['total_units'])"/>
+                                    <td colspan="5"/>
+                                    <td class="mr-number">
+                                        <span t-att-class="'mr-leftover mr-unpriced' if report['has_unpriced_leftovers'] else ''"
+                                              t-out="wizard._format_quantity(report['loose_units'])"/>
+                                    </td>
+                                    <td class="mr-amount mr-product-total" t-out="currency.symbol + ' ' + wizard._format_money(report['total'], currency)"/>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <p t-if="report['sections']" class="mr-legend">
+                            <span class="mr-leftover mr-no-leftover">Verde</span> Sin sobrantes
+                            <span class="mr-leftover mr-unpriced">Rojo</span> Unidades sobrantes sin precio
+                        </p>
+                    </t>
+                    <t t-else="">
+                        <h2>Existencias de <span t-out="report['company'].name"/></h2>
+                        <p><span t-out="report['title']"/> · Importes en <span t-out="currency.name"/></p>
+                        <table>
+                            <colgroup>
+                                <col style="width: 44%;"/>
+                                <col style="width: 16%;"/>
+                                <col style="width: 18%;"/>
+                                <col style="width: 22%;"/>
+                            </colgroup>
+                            <thead>
+                                <tr>
+                                    <th>Nombre</th>
+                                    <th class="mr-number">Cantidad real</th>
+                                    <th class="mr-number">Precio de venta</th>
+                                    <th class="mr-number">Total saldo producto</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <t t-foreach="report['sections']" t-as="section">
+                                    <tr class="mr-category"><th colspan="4" t-out="section['name']"/></tr>
+                                    <tr t-foreach="section['rows']" t-as="row">
+                                        <td t-out="row[0]"/>
+                                        <td class="mr-number" t-out="wizard._format_quantity(row[1])"/>
+                                        <td class="mr-amount" t-out="wizard._format_money(row[2], currency)"/>
+                                        <td class="mr-amount" t-out="wizard._format_money(row[3], currency)"/>
+                                    </tr>
+                                </t>
+                                <tr t-if="not report['sections']"><td colspan="4">No hay productos para este reporte.</td></tr>
+                                <tr class="mr-total">
+                                    <td colspan="3">Total general</td>
+                                    <td class="mr-amount" t-out="wizard._format_money(report['total'], currency)"/>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </t>
+                </div>
+            </t>
+        </t>
+    </template>
+</odoo>
