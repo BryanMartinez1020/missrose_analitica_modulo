@@ -34,3 +34,8 @@
     background-color: #dc3545 !important;
     color: #ffffff !important;
 }
+
+.o_miss_rose_invoice_list .o_group_header > td.o_list_number,
+.o_miss_rose_invoice_list td[name="amount_total_signed"] {
+    font-weight: 700;
+}

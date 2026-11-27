@@ -16,11 +16,14 @@
         'views/analytics_views.xml',
         'views/settings_views.xml',
         'views/stock_report_views.xml',
+        'views/invoice_reporting_views.xml',
         'views/menu.xml',
     ],
     'assets': {
         'web.assets_backend': [
             'missrose_analitica_modulo/static/src/css/style.css',
+            'missrose_analitica_modulo/static/src/views/invoice_period_list.js',
+            'missrose_analitica_modulo/static/src/views/invoice_period_list.xml',
         ],
     },
     'installable': True,

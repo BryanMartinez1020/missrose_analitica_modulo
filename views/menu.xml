@@ -31,6 +31,13 @@
                   action="action_missrose_analitica_modulo"
                   sequence="20"/>
 
+        <menuitem id="miss_rose_invoicing_menu"
+                  name="Facturación"
+                  parent="missrose_analitica_modulo_menu_root"
+                  action="action_miss_rose_invoicing"
+                  groups="account.group_account_invoice,account.group_account_readonly,sales_team.group_sale_salesman_all_leads"
+                  sequence="21"/>
+
         <menuitem id="miss_rose_stock_report_menu"
                   name="Existencias"
                   parent="missrose_analitica_modulo_menu_root"
