@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="missrose_analitica_modulo.InvoicePeriodList" t-inherit="web.ListView" t-inherit-mode="primary">
+        <xpath expr="//div[@t-ref='root']" position="attributes">
+            <attribute name="class" add="o_miss_rose_invoice_list" separator=" "/>
+        </xpath>
+        <xpath expr="//t[@t-component='props.Renderer']" position="before">
+            <form class="d-flex flex-wrap justify-content-end align-items-center gap-3 px-3 py-2 border-bottom bg-view"
+                  aria-label="Período de facturación" t-on-submit.prevent="applyPeriod">
+                <label class="d-flex align-items-center gap-2 fw-semibold mb-0">
+                    <span>Mes</span>
+                    <select class="form-select w-auto text-capitalize" t-on-change="changeMonth">
+                        <option value="" t-att-selected="!period.month">Todos los meses</option>
+                        <option t-foreach="months" t-as="month" t-key="month.value"
+                                t-att-value="month.value" t-att-selected="period.month === month.value" t-out="month.label"/>
+                    </select>
+                </label>
+                <label class="d-flex align-items-center gap-2 fw-semibold mb-0">
+                    <span>Año</span>
+                    <select class="form-select w-auto" t-on-change="changeYear">
+                        <option value="" t-att-selected="!period.year">Todos los años</option>
+                        <option t-foreach="years" t-as="year" t-key="year"
+                                t-att-value="year" t-att-selected="period.year === year" t-out="year"/>
+                    </select>
+                </label>
+                <label class="d-flex align-items-center gap-2 fw-semibold mb-0">
+                    <span>Orden</span>
+                    <select class="form-select w-auto" t-on-change="changeAmountOrder">
+                        <option value="" t-att-selected="!amountOrder">Orden habitual</option>
+                        <option value="highest" t-att-selected="amountOrder === 'highest'">Mayor a menor</option>
+                    </select>
+                </label>
+                <button class="btn btn-primary" type="submit">Actualizar</button>
+            </form>
+        </xpath>
+    </t>
+</templates>
