@@ -11,6 +11,8 @@ import { listView } from "@web/views/list/list_view";
 const { DateTime } = luxon;
 const PERIOD_FILTER = "miss_rose_invoice_period";
 const INVOICE_TOTAL = "amount_total_signed";
+const DOCUMENT_TYPE = "l10n_latam_document_type_id";
+const INVOICE_TYPE_FILTER = "miss_rose_invoice_type";
 
 class MissRoseInvoiceListController extends ListController {
     static template = "missrose_analitica_modulo.InvoicePeriodList";
@@ -28,6 +30,11 @@ class MissRoseInvoiceListController extends ListController {
                 .toLocaleString({ month: "long" }),
         }));
         this.years = [this.currentYear];
+        this.invoiceTypes = [
+            { code: "01", label: _t("Consumidor final") },
+            { code: "03", label: _t("Crédito fiscal") },
+        ];
+        this.hasInvoiceTypes = false;
         const activePeriod = this.activePeriod?.invoicePeriod;
         this.period = useState({ month: activePeriod?.month || "", year: activePeriod?.year || "" });
         useBus(this.searchModel, "update", () => {
@@ -42,13 +49,16 @@ class MissRoseInvoiceListController extends ListController {
 
         onWillStart(async () => {
             const groupBy = "invoice_date:year";
-            const { groups } = await this.orm.webReadGroup(
-                this.props.resModel,
-                this.searchModel.globalDomain,
-                [],
-                [groupBy],
-                { context: this.props.context }
-            );
+            const [{ groups }, fields] = await Promise.all([
+                this.orm.webReadGroup(
+                    this.props.resModel, this.searchModel.globalDomain, [], [groupBy],
+                    { context: this.props.context }
+                ),
+                this.orm.call(this.props.resModel, "fields_get", [[DOCUMENT_TYPE]], {
+                    attributes: ["type"], context: this.props.context,
+                }),
+            ]);
+            this.hasInvoiceTypes = DOCUMENT_TYPE in fields;
             const years = groups.map((group) => group.__range?.[groupBy]?.from?.slice(0, 4));
             this.years = [...new Set([this.currentYear, this.period.year, ...years].filter(Boolean))]
                 .sort((a, b) => Number(b) - Number(a));
@@ -72,6 +82,35 @@ class MissRoseInvoiceListController extends ListController {
         this.period.year = event.target.value;
         if (!this.period.year) {
             this.period.month = "";
+        }
+    }
+
+    get activeInvoiceType() {
+        return this.searchModel.getSearchItems(
+            (item) => item.name === INVOICE_TYPE_FILTER && item.isActive
+        )[0];
+    }
+
+    changeInvoiceType(event) {
+        const selected = this.invoiceTypes.find(({ code }) => code === event.target.value);
+        const previous = this.activeInvoiceType;
+        if (previous && selected) {
+            this.searchModel.blockNotification = true;
+            try {
+                this.searchModel.deactivateGroup(previous.groupId);
+            } finally {
+                this.searchModel.blockNotification = false;
+            }
+        } else if (previous) {
+            this.searchModel.deactivateGroup(previous.groupId);
+        }
+        if (selected) {
+            this.searchModel.createNewFilters([{
+                name: INVOICE_TYPE_FILTER,
+                description: selected.label,
+                domain: [[`${DOCUMENT_TYPE}.code`, "=", selected.code]],
+                invoiceType: selected.code,
+            }]);
         }
     }
 
