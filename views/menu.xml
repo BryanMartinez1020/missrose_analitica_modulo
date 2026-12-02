@@ -1,13 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <data>
+        <record id="action_miss_rose_spreadsheet_dashboard" model="ir.actions.client">
+            <field name="name">Estadísticas</field>
+            <field name="tag">action_miss_rose_spreadsheet_dashboard</field>
+        </record>
+
+        <!-- Action para Estadísticas (Tablero Nativo de Odoo) -->
+        <record id="action_miss_rose_estadisticas" model="ir.actions.act_window">
+            <field name="name">Estadísticas</field>
+            <field name="res_model">board.board</field>
+            <field name="view_mode">form</field>
+            <field name="usage">menu</field>
+            <field name="view_id" ref="view_miss_rose_dashboard_board"/>
+        </record>
+
         <record id="action_missrose_analitica_modulo" model="ir.actions.act_window">
             <field name="name">Clientes Miss Rose</field>
             <field name="res_model">res.partner</field>
             <field name="view_mode">list,form</field>
             <field name="view_id" ref="view_missrose_analitica_modulo_list"/>
             <field name="search_view_id" ref="view_missrose_analitica_modulo_search"/>
-            <field name="domain">[('category_id.name', 'ilike', 'MISS ROSE')]</field>
             <field name="context">{'create': False, 'edit': False, 'delete': False}</field>
             <field name="help" type="html">
                 <p class="o_view_nocontent_smiling_face">
@@ -20,7 +33,7 @@
         <menuitem id="missrose_analitica_modulo_menu_root"
                   name="Miss Rose Analítica"
                   web_icon="missrose_analitica_modulo,static/description/icon.png"
-                  action="spreadsheet_dashboard.ir_actions_dashboard_action"
+                  action="action_miss_rose_spreadsheet_dashboard"
                   groups="missrose_analitica_modulo.group_miss_rose_user"
                   sequence="10"/>
 
@@ -59,12 +72,32 @@
             <field name="view_mode">list,graph,pivot</field>
             <field name="view_id" ref="view_miss_rose_forecast_list"/>
             <field name="search_view_id" ref="view_missrose_analitica_modulo_search"/>
-            <field name="domain">[('category_id.name', 'ilike', 'MISS ROSE')]</field>
             <field name="help" type="html">
                 <p class="o_view_nocontent_smiling_face">
                     Aún no hay datos para realizar pronósticos.
                 </p>
             </field>
+        </record>
+
+        <record id="action_miss_rose_pronosticos_view_list" model="ir.actions.act_window.view">
+            <field name="sequence" eval="1"/>
+            <field name="view_mode">list</field>
+            <field name="view_id" ref="view_miss_rose_forecast_list"/>
+            <field name="act_window_id" ref="action_miss_rose_pronosticos"/>
+        </record>
+
+        <record id="action_miss_rose_pronosticos_view_graph" model="ir.actions.act_window.view">
+            <field name="sequence" eval="2"/>
+            <field name="view_mode">graph</field>
+            <field name="view_id" ref="view_miss_rose_forecast_graph"/>
+            <field name="act_window_id" ref="action_miss_rose_pronosticos"/>
+        </record>
+
+        <record id="action_miss_rose_pronosticos_view_pivot" model="ir.actions.act_window.view">
+            <field name="sequence" eval="3"/>
+            <field name="view_mode">pivot</field>
+            <field name="view_id" ref="view_miss_rose_forecast_pivot"/>
+            <field name="act_window_id" ref="action_miss_rose_pronosticos"/>
         </record>
 
         <!-- Submenu Pronósticos -->
@@ -79,7 +112,7 @@
             <field name="name">Reportes de Ventas</field>
             <field name="res_model">account.move</field>
             <field name="view_mode">graph,pivot,list</field>
-            <field name="domain">[('move_type', 'in', ('out_invoice', 'out_refund')), ('state', '=', 'posted'), ('company_id.name', 'ilike', 'Miss Rose')]</field>
+            <field name="domain">[('move_type', 'in', ('out_invoice', 'out_refund')), ('state', '=', 'posted')]</field>
             <field name="context">{'search_default_group_by_partner': 1}</field>
             <field name="help" type="html">
                 <p class="o_view_nocontent_smiling_face">
@@ -103,21 +136,12 @@
             <field name="act_window_id" ref="action_miss_rose_ventas"/>
         </record>
 
-        <!-- Action para Estadísticas (Tablero Nativo de Odoo) -->
-        <record id="action_miss_rose_estadisticas" model="ir.actions.act_window">
-            <field name="name">Estadísticas</field>
-            <field name="res_model">board.board</field>
-            <field name="view_mode">form</field>
-            <field name="usage">menu</field>
-            <field name="view_id" ref="view_miss_rose_dashboard_board"/>
-        </record>
-
         <!-- Action para Inventario -->
         <record id="action_miss_rose_inventory" model="ir.actions.act_window">
             <field name="name">Productos Miss Rose</field>
             <field name="res_model">product.template</field>
             <field name="view_mode">kanban,list,form</field>
-            <field name="domain">[('company_id.name', 'ilike', 'Miss Rose')]</field>
+            <field name="domain">[]</field>
             <field name="search_view_id" ref="missrose_analitica_modulo.view_miss_rose_product_search"/>
             <field name="context">{'default_name': 'MISS ROSE '}</field>
             <field name="help" type="html">
@@ -147,7 +171,7 @@
             <field name="res_model">sale.order</field>
             <field name="view_mode">list,pivot,graph,form</field>
             <field name="search_view_id" ref="missrose_analitica_modulo.view_miss_rose_sale_order_search"/>
-            <field name="domain">['|', ('company_id.name', 'ilike', 'Miss Rose'), ('partner_id.category_id.name', 'ilike', 'MISS ROSE')]</field>
+            <field name="domain">[]</field>
             <field name="context">{'search_default_group_partner': 1}</field>
             <field name="help" type="html">
                 <p class="o_view_nocontent_smiling_face">
@@ -199,7 +223,7 @@
         <menuitem id="menu_miss_rose_estadisticas"
                   name="Estadísticas"
                   parent="missrose_analitica_modulo_menu_root"
-                  action="spreadsheet_dashboard.ir_actions_dashboard_action"
+                  action="action_miss_rose_spreadsheet_dashboard"
                   sequence="10"/>
     </data>
 </odoo>

@@ -1,4 +1,8 @@
-from odoo import models, fields, tools
+from odoo import fields, models, tools
+from odoo.tools import SQL
+
+from .company_scope import COMPANY_NAME
+
 
 class MissRoseKPI(models.Model):
     _name = "miss.rose.kpi"
@@ -10,6 +14,7 @@ class MissRoseKPI(models.Model):
     total_orders = fields.Integer("Facturas / Pedidos", readonly=True)
     total_customers = fields.Integer("Clientes", readonly=True)
     average_ticket = fields.Monetary("Gasto Promedio ($)", readonly=True)
+    company_id = fields.Many2one('res.company', readonly=True)
     currency_id = fields.Many2one('res.currency', string='Moneda', readonly=True)
 
     forecast_conservative = fields.Monetary("Pronóstico Conservador ($)", readonly=True)
@@ -18,27 +23,49 @@ class MissRoseKPI(models.Model):
 
     def init(self):
         tools.drop_view_if_exists(self.env.cr, self._table)
-        
-        # 6. Detectar dinámicamente el nombre de la tabla relacional de categorías de contactos
-        rel_table = self.env['res.partner']._fields['category_id'].relation
-        if not rel_table:
-            rel_table = 'res_partner_res_partner_category_rel'
 
-        # Obtener moneda de la compañía base para evitar agrupaciones erróneas en entornos Multi-Compañía
-        currency_id = self.env.ref('base.main_company').currency_id.id or 1
-        
-        self.env.cr.execute(f"""
-            CREATE OR REPLACE VIEW miss_rose_kpi AS (
-                SELECT
-                    1 AS id,
-                    'Miss Rose Analytics' AS name,
-                    (SELECT COALESCE(SUM(am.amount_untaxed_signed), 0) FROM account_move am JOIN res_company c ON c.id = am.company_id WHERE am.move_type IN ('out_invoice', 'out_refund') AND am.state = 'posted' AND c.name ILIKE '%Miss Rose%') AS total_sales,
-                    (SELECT COUNT(DISTINCT am.id) FROM account_move am JOIN res_company c ON c.id = am.company_id WHERE am.move_type = 'out_invoice' AND am.state = 'posted' AND c.name ILIKE '%Miss Rose%') AS total_orders,
-                    (SELECT COUNT(DISTINCT am.partner_id) FROM account_move am JOIN res_company c ON c.id = am.company_id WHERE am.move_type = 'out_invoice' AND am.state = 'posted' AND c.name ILIKE '%Miss Rose%') AS total_customers,
-                    (SELECT CASE WHEN COUNT(DISTINCT am.id) > 0 THEN (SELECT COALESCE(SUM(am2.amount_untaxed_signed), 0) FROM account_move am2 JOIN res_company c2 ON c2.id = am2.company_id WHERE am2.move_type IN ('out_invoice', 'out_refund') AND am2.state = 'posted' AND c2.name ILIKE '%Miss Rose%') / COUNT(DISTINCT am.id) ELSE 0 END FROM account_move am JOIN res_company c ON c.id = am.company_id WHERE am.move_type = 'out_invoice' AND am.state = 'posted' AND c.name ILIKE '%Miss Rose%') AS average_ticket,
-                    {currency_id} AS currency_id,
-                    (SELECT COALESCE(SUM(p.mr_forecast_conservative), 0) FROM res_partner p JOIN {rel_table} pcr ON pcr.partner_id = p.id JOIN res_partner_category pc ON pc.id = pcr.category_id WHERE pc.name::text ILIKE '%MISS ROSE%') AS forecast_conservative,
-                    (SELECT COALESCE(SUM(p.mr_forecast_expected), 0) FROM res_partner p JOIN {rel_table} pcr ON pcr.partner_id = p.id JOIN res_partner_category pc ON pc.id = pcr.category_id WHERE pc.name::text ILIKE '%MISS ROSE%') AS forecast_expected,
-                    (SELECT COALESCE(SUM(p.mr_forecast_optimistic), 0) FROM res_partner p JOIN {rel_table} pcr ON pcr.partner_id = p.id JOIN res_partner_category pc ON pc.id = pcr.category_id WHERE pc.name::text ILIKE '%MISS ROSE%') AS forecast_optimistic
+        relation = self.env['res.partner']._fields['category_id'].relation
+        self.env.cr.execute(SQL(
+            '''
+            CREATE VIEW miss_rose_kpi AS
+            WITH company AS (
+                SELECT id, currency_id
+                FROM res_company
+                WHERE name ILIKE %s
             )
-        """)
+            SELECT
+                1 AS id,
+                company.id AS company_id,
+                company.currency_id,
+                'Miss Rose Analytics' AS name,
+                sales.total_sales,
+                sales.total_orders,
+                sales.total_customers,
+                COALESCE(sales.total_sales / NULLIF(sales.total_orders, 0), 0) AS average_ticket,
+                forecast.forecast_conservative,
+                forecast.forecast_expected,
+                forecast.forecast_optimistic
+            FROM company
+            CROSS JOIN LATERAL (
+                SELECT COALESCE(SUM(amount_untaxed_signed), 0) AS total_sales,
+                       COUNT(*) FILTER (WHERE move_type = 'out_invoice') AS total_orders,
+                       COUNT(DISTINCT partner_id) FILTER (WHERE move_type = 'out_invoice') AS total_customers
+                FROM account_move
+                WHERE company_id = company.id AND state = 'posted'
+                  AND move_type IN ('out_invoice', 'out_refund')
+            ) sales
+            CROSS JOIN LATERAL (
+                SELECT COALESCE(SUM(p.mr_forecast_conservative), 0) AS forecast_conservative,
+                       COALESCE(SUM(p.mr_forecast_expected), 0) AS forecast_expected,
+                       COALESCE(SUM(p.mr_forecast_optimistic), 0) AS forecast_optimistic
+                FROM res_partner p
+                WHERE (p.company_id IS NULL OR p.company_id = company.id)
+                  AND EXISTS (
+                      SELECT 1 FROM %s tags
+                      JOIN res_partner_category category ON category.id = tags.category_id
+                      WHERE tags.partner_id = p.id AND category.name::text ILIKE %s
+                  )
+            ) forecast
+            WHERE (SELECT COUNT(*) FROM company) = 1
+            ''', COMPANY_NAME, SQL.identifier(relation), '%MISS ROSE%',
+        ))

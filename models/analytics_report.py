@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
-from odoo import models, fields, api
-from datetime import date, timedelta
+from datetime import timedelta
+
+from odoo import _, api, fields, models
+from odoo.exceptions import AccessError
 
 class ResPartner(models.Model):
     _inherit = 'res.partner'
@@ -11,11 +13,19 @@ class ResPartner(models.Model):
         compute='_compute_mr_currency_id'
     )
 
+    def _check_miss_rose_customers(self):
+        companies = self.env['res.company']
+        company = companies._check_miss_rose_company()
+        self.check_access('read')
+        if self - self.filtered_domain(companies._miss_rose_customer_domain(company)):
+            raise AccessError(_('Esta operación requiere clientes de Miss Rose.'))
+        return company
+
     @api.depends('company_id')
     def _compute_mr_currency_id(self):
-        default_currency = self.env.company.currency_id
+        default_currency = self.env['res.company']._miss_rose_company().currency_id
         for partner in self:
-            partner.mr_currency_id = partner.company_id.currency_id or default_currency
+            partner.mr_currency_id = default_currency or partner.company_id.currency_id
 
 
     mr_last_purchase_date = fields.Date(string="Última Fecha de Compra", compute="_compute_mr_purchase_stats", store=True)
@@ -34,8 +44,14 @@ class ResPartner(models.Model):
     mr_forecast_expected = fields.Monetary(string="Pronóstico Esperado", compute="_compute_mr_purchase_stats", currency_field='mr_currency_id', store=True)
     mr_forecast_optimistic = fields.Monetary(string="Pronóstico Optimista", compute="_compute_mr_purchase_stats", currency_field='mr_currency_id', store=True)
     
-    # Campo para relacionar de forma segura las facturas de Odoo sin depender ciegamente de la estructura de la base
-    mr_invoice_ids = fields.One2many('account.move', 'partner_id', string="Facturas y Reembolsos", domain=[('move_type', 'in', ('out_invoice', 'out_refund')), ('state', '=', 'posted')])
+    mr_invoice_ids = fields.One2many(
+        'account.move', 'partner_id', string="Facturas y Reembolsos",
+        domain=lambda self: [
+            ('company_id', 'in', self.env['res.company']._miss_rose_company().ids),
+            ('move_type', 'in', ('out_invoice', 'out_refund')),
+            ('state', '=', 'posted'),
+        ],
+    )
 
     mr_birthday_day = fields.Integer(string="Día de Cumpleaños")
     mr_birthday_month = fields.Selection([
@@ -67,23 +83,13 @@ class ResPartner(models.Model):
                 partner.is_birthday_today = False
 
     def _search_is_birthday_today(self, operator, value):
-        if operator not in ('=', '!=') or not isinstance(value, bool):
-            return []
-            
+        companies = self.env['res.company']
+        scope = companies._miss_rose_customer_domain(companies._check_miss_rose_company())
         today = fields.Date.today()
-        self.env.cr.execute("""
-            SELECT id 
-            FROM res_partner 
-            WHERE mr_birthday_month = %s 
-              AND mr_birthday_day = %s
-        """, (str(today.month).zfill(2), today.day))
-        
-        ids = [r[0] for r in self.env.cr.fetchall()]
-        
+        month = str(today.month).zfill(2)
         if (operator == '=' and value) or (operator == '!=' and not value):
-            return [('id', 'in', ids)]
-        else:
-            return [('id', 'not in', ids)]
+            return scope + [('mr_birthday_month', '=', month), ('mr_birthday_day', '=', today.day)]
+        return scope + ['|', ('mr_birthday_month', '!=', month), ('mr_birthday_day', '!=', today.day)]
 
     @api.depends('mr_birthday_day', 'mr_birthday_month')
     def _compute_mr_birthday_display(self):
@@ -94,14 +100,20 @@ class ResPartner(models.Model):
             else:
                 partner.mr_birthday_display = ""
 
-    @api.depends('mr_invoice_ids', 'mr_invoice_ids.state', 'mr_invoice_ids.move_type', 'mr_invoice_ids.invoice_date', 'mr_invoice_ids.amount_untaxed_signed')
+    @api.depends('company_id', 'category_id', 'category_id.name', 'commercial_partner_id',
+                 'mr_invoice_ids.company_id', 'mr_invoice_ids', 'mr_invoice_ids.state', 'mr_invoice_ids.move_type', 'mr_invoice_ids.invoice_date', 'mr_invoice_ids.amount_untaxed_signed')
     def _compute_mr_purchase_stats(self):
         import math
         
         # PREVENCIÓN N+1: Buscar todas las facturas de una sola vez
-        commercial_ids = self.mapped('commercial_partner_id').ids
+        companies = self.env['res.company']
+        company = companies._miss_rose_company()
+        customers = self.filtered_domain(companies._miss_rose_customer_domain(company))
+        commercial_ids = customers.commercial_partner_id.ids
         if commercial_ids:
-            all_invoices = self.env['account.move'].search([
+            moves = self.env['account.move'].sudo().with_context(allowed_company_ids=company.ids)
+            all_invoices = moves.search([
+                ('company_id', '=', company.id),
                 ('commercial_partner_id', 'in', commercial_ids),
                 ('move_type', 'in', ('out_invoice', 'out_refund')),
                 ('state', '=', 'posted'),
@@ -117,7 +129,7 @@ class ResPartner(models.Model):
             invoices_by_partner[pid].append(inv)
             
         for partner in self:
-            invoices = invoices_by_partner.get(partner.commercial_partner_id.id, [])
+            invoices = invoices_by_partner.get(partner.commercial_partner_id.id, []) if partner in customers else []
             sales_invoices = [inv for inv in invoices if inv.move_type == 'out_invoice']
 
             if not sales_invoices:
@@ -252,56 +264,43 @@ class ResPartner(models.Model):
             partner.mr_forecast_conservative = expected * 0.8
 
     def _search_mr_days_since_purchase(self, operator, value):
+        companies = self.env['res.company']
+        company = companies._check_miss_rose_company()
+        domain = companies._miss_rose_customer_domain(company)
         target_date = fields.Date.today() - timedelta(days=value)
-        self.env.cr.execute("""
-            SELECT commercial_partner_id, MAX(invoice_date) as last_date
-            FROM account_move
-            WHERE move_type = 'out_invoice' AND state = 'posted' AND commercial_partner_id IS NOT NULL
-            GROUP BY commercial_partner_id
-        """)
-        results = self.env.cr.dictfetchall()
-        
-        matched_partner_ids = []
-        for row in results:
-            last_date = row['last_date']
-            if not last_date: continue
-            
-            if operator == '<=' and last_date >= target_date:
-                matched_partner_ids.append(row['commercial_partner_id'])
-            elif operator == '>' and last_date < target_date:
-                matched_partner_ids.append(row['commercial_partner_id'])
-                
-        if operator == '>' and value >= 90:
-            self.env.cr.execute("""
-                SELECT id FROM res_partner 
-                WHERE id NOT IN (
-                    SELECT DISTINCT commercial_partner_id FROM account_move WHERE move_type = 'out_invoice' AND state = 'posted' AND commercial_partner_id IS NOT NULL
-                )
-            """)
-            matched_partner_ids.extend([r[0] for r in self.env.cr.fetchall()])
-            
-        return [('id', 'in', matched_partner_ids)]
+        if operator == '<=':
+            return domain + [('mr_last_purchase_date', '>=', target_date)]
+        if operator == '>':
+            older = [('mr_last_purchase_date', '<', target_date)]
+            if value >= 90:
+                older = ['|', ('mr_last_purchase_date', '=', False)] + older
+            return domain + older
+        return [('id', '=', False)]
 
     def action_view_mr_invoices(self):
         self.ensure_one()
+        company = self._check_miss_rose_customers()
         return {
             'name': f'Facturas y Devoluciones de {self.name}',
             'type': 'ir.actions.act_window',
             'res_model': 'account.move',
             'view_mode': 'list,form',
-            'domain': [('partner_id', 'child_of', self.id), ('move_type', 'in', ('out_invoice', 'out_refund')), ('state', '=', 'posted')],
-            'context': {'default_partner_id': self.id, 'default_move_type': 'out_invoice', 'create': False, 'edit': False, 'delete': False},
+            'domain': [('company_id', '=', company.id), ('commercial_partner_id', '=', self.commercial_partner_id.id), ('move_type', 'in', ('out_invoice', 'out_refund')), ('state', '=', 'posted')],
+            'context': {'allowed_company_ids': company.ids, 'default_partner_id': self.id, 'default_move_type': 'out_invoice', 'create': False, 'edit': False, 'delete': False},
         }
 
     @api.model
     def _cron_update_miss_rose_stats(self):
         """Cron job to force recompute of time-sensitive fields for Miss Rose partners."""
-        partners = self.search([('category_id.name', 'ilike', 'MISS ROSE')])
-        # Call the compute method manually so the stored fields are updated in the database
-        partners._compute_mr_purchase_stats()
+        companies = self.env['res.company']
+        company = companies._miss_rose_company()
+        if company:
+            partners = self.sudo().with_context(allowed_company_ids=company.ids)
+            partners.search(companies._miss_rose_customer_domain(company))._compute_mr_purchase_stats()
 
     def action_send_whatsapp_birthday(self):
         self.ensure_one()
+        self._check_miss_rose_customers()
         if not self.mobile and not self.phone:
             return {
                 'type': 'ir.actions.client',
@@ -341,6 +340,7 @@ class ResPartner(models.Model):
 
     def action_send_email_birthday(self):
         self.ensure_one()
+        self._check_miss_rose_customers()
         if not self.email:
             return {
                 'type': 'ir.actions.client',

@@ -3,8 +3,8 @@ import re
 from io import BytesIO
 from math import floor
 
-from odoo import _, fields, models
-from odoo.exceptions import AccessError, UserError
+from odoo import _, api, fields, models
+from odoo.exceptions import UserError
 from odoo.tools import float_is_zero, formatLang
 from odoo.tools.misc import xlsxwriter
 
@@ -13,6 +13,9 @@ class MissRoseStockReport(models.TransientModel):
     _name = 'miss.rose.stock.report'
     _description = 'Reporte de existencias de Miss Rose'
 
+    company_id = fields.Many2one(
+        'res.company', readonly=True, default=lambda self: self.env.company,
+    )
     report_type = fields.Selection(
         [('all', 'Todos los productos'), ('presentations', 'Productos con presentaciones')],
         string='Productos', required=True, default='all',
@@ -23,18 +26,15 @@ class MissRoseStockReport(models.TransientModel):
     )
     export_file = fields.Binary(attachment=False, readonly=True)
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        company = self.env['res.company']._check_miss_rose_company()
+        return super().create([dict(vals, company_id=company.id) for vals in vals_list])
+
     def _stock_report_data(self):
         self.ensure_one()
         self.check_access('read')
-        if not self.env.user.has_group('missrose_analitica_modulo.group_miss_rose_user'):
-            raise AccessError(_('No tienes acceso al reporte de existencias de Miss Rose.'))
-
-        companies = self.env.user.company_ids.filtered(
-            lambda company: ''.join(company.name.lower().split()) == 'missrose'
-        )
-        company = self.env.company if self.env.company in companies else companies
-        if len(company) != 1:
-            raise UserError(_('Selecciona una compañía Miss Rose a la que tengas acceso.'))
+        company = self.env['res.company']._check_miss_rose_company()
 
         category_prefix = re.compile(r'^miss\s*rose(?=\s|/|$)', re.IGNORECASE)
         categories = self.env['product.category'].search([
@@ -140,6 +140,8 @@ class MissRoseStockReport(models.TransientModel):
 
     def action_download(self):
         self.ensure_one()
+        self.check_access('read')
+        self.env['res.company']._check_miss_rose_company()
         if self.file_type == 'pdf':
             return self.env.ref(
                 'missrose_analitica_modulo.action_report_miss_rose_stock'

@@ -2,6 +2,7 @@
 <odoo>
     <data>
         <record id="view_missrose_analitica_modulo_list" model="ir.ui.view">
+            <field name="priority" eval="90"/>
             <field name="name">miss.rose.analytics.list</field>
             <field name="model">res.partner</field>
             <field name="arch" type="xml">
@@ -25,6 +26,7 @@
         </record>
 
         <record id="view_missrose_analitica_modulo_search" model="ir.ui.view">
+            <field name="priority" eval="90"/>
             <field name="name">miss.rose.analytics.search</field>
             <field name="model">res.partner</field>
             <field name="arch" type="xml">
@@ -66,11 +68,13 @@
             </field>
         </record>
 
-        <!-- Inherit res.partner form to add birthday -->
+        <!-- Formulario de cliente para las acciones de Miss Rose -->
         <record id="view_partner_form_inherit_miss_rose" model="ir.ui.view">
+            <field name="priority" eval="90"/>
             <field name="name">res.partner.form.inherit.miss.rose</field>
             <field name="model">res.partner</field>
             <field name="inherit_id" ref="base.view_partner_form"/>
+            <field name="mode">primary</field>
             <field name="arch" type="xml">
                 <xpath expr="//field[@name='category_id']" position="before">
                     <label for="mr_birthday_day" string="Cumpleaños"/>
@@ -92,6 +96,7 @@
         <!-- ======================= -->
         
         <record id="view_miss_rose_birthday_list" model="ir.ui.view">
+            <field name="priority" eval="90"/>
             <field name="name">miss.rose.birthday.tree</field>
             <field name="model">res.partner</field>
             <field name="arch" type="xml">
@@ -113,7 +118,6 @@
             <field name="res_model">res.partner</field>
             <field name="view_mode">list,form</field>
             <field name="view_id" ref="view_miss_rose_birthday_list"/>
-            <field name="domain">[('category_id.name', 'ilike', 'MISS ROSE')]</field>
             <field name="search_view_id" ref="view_missrose_analitica_modulo_search"/>
         </record>
 
@@ -123,6 +127,7 @@
         
         <!-- Tree View para Pronósticos -->
         <record id="view_miss_rose_forecast_list" model="ir.ui.view">
+            <field name="priority" eval="90"/>
             <field name="name">miss.rose.forecast.tree</field>
             <field name="model">res.partner</field>
             <field name="arch" type="xml">
@@ -142,6 +147,7 @@
 
         <!-- Gráfica de Ventas Mensuales (Facturas) -->
         <record id="view_miss_rose_sales_graph" model="ir.ui.view">
+            <field name="priority" eval="90"/>
             <field name="name">miss.rose.sales.graph</field>
             <field name="model">account.move</field>
             <field name="arch" type="xml">
@@ -154,6 +160,7 @@
 
         <!-- Tabla Pivote de Ventas Mensuales -->
         <record id="view_miss_rose_sales_pivot" model="ir.ui.view">
+            <field name="priority" eval="90"/>
             <field name="name">miss.rose.sales.pivot</field>
             <field name="model">account.move</field>
             <field name="arch" type="xml">
@@ -167,6 +174,7 @@
 
         <!-- Graph View para Pronósticos -->
         <record id="view_miss_rose_forecast_graph" model="ir.ui.view">
+            <field name="priority" eval="90"/>
             <field name="name">miss.rose.forecast.graph</field>
             <field name="model">res.partner</field>
             <field name="arch" type="xml">
@@ -179,6 +187,7 @@
 
         <!-- Pivot View para Pronósticos -->
         <record id="view_miss_rose_forecast_pivot" model="ir.ui.view">
+            <field name="priority" eval="90"/>
             <field name="name">miss.rose.forecast.pivot</field>
             <field name="model">res.partner</field>
             <field name="arch" type="xml">
@@ -196,7 +205,7 @@
             <field name="res_model">account.move</field>
             <field name="view_mode">graph</field>
             <field name="view_id" ref="view_miss_rose_sales_graph"/>
-            <field name="domain">[('move_type', 'in', ('out_invoice', 'out_refund')), ('state', '=', 'posted'), ('company_id.name', 'ilike', 'Miss Rose')]</field>
+            <field name="domain">[('move_type', 'in', ('out_invoice', 'out_refund')), ('state', '=', 'posted')]</field>
         </record>
 
         <record id="action_miss_rose_board_pivot" model="ir.actions.act_window">
@@ -204,11 +213,12 @@
             <field name="res_model">account.move</field>
             <field name="view_mode">pivot</field>
             <field name="view_id" ref="view_miss_rose_sales_pivot"/>
-            <field name="domain">[('move_type', 'in', ('out_invoice', 'out_refund')), ('state', '=', 'posted'), ('company_id.name', 'ilike', 'Miss Rose')]</field>
+            <field name="domain">[('move_type', 'in', ('out_invoice', 'out_refund')), ('state', '=', 'posted')]</field>
         </record>
 
         <!-- Vista Kanban para KPIs -->
         <record id="view_miss_rose_kpi_kanban" model="ir.ui.view">
+            <field name="priority" eval="90"/>
             <field name="name">miss.rose.kpi.kanban</field>
             <field name="model">miss.rose.kpi</field>
             <field name="arch" type="xml">
@@ -262,6 +272,7 @@
 
         <!-- Vista del Tablero Principal (Board) -->
         <record id="view_miss_rose_dashboard_board" model="ir.ui.view">
+            <field name="priority" eval="90"/>
             <field name="name">miss.rose.dashboard.board</field>
             <field name="model">board.board</field>
             <field name="arch" type="xml">
@@ -280,6 +291,7 @@
         </record>
         <!-- Custom Inventory Views for Miss Rose -->
         <record id="view_miss_rose_product_kanban" model="ir.ui.view">
+            <field name="priority" eval="90"/>
             <field name="name">miss.rose.product.kanban</field>
             <field name="model">product.template</field>
             <field name="inherit_id" ref="product.product_template_kanban_view"/>
@@ -306,6 +318,7 @@
         </record>
 
         <record id="view_miss_rose_product_list" model="ir.ui.view">
+            <field name="priority" eval="90"/>
             <field name="name">miss.rose.product.tree</field>
             <field name="model">product.template</field>
             <field name="arch" type="xml">
@@ -321,6 +334,7 @@
         </record>
 
         <record id="view_miss_rose_product_search" model="ir.ui.view">
+            <field name="priority" eval="90"/>
             <field name="name">miss.rose.product.search</field>
             <field name="model">product.template</field>
             <field name="arch" type="xml">
@@ -343,6 +357,7 @@
         <!-- COTIZACIONES Y VENTAS (SALE.ORDER)    -->
         <!-- ===================================== -->
         <record id="view_miss_rose_sale_order_list" model="ir.ui.view">
+            <field name="priority" eval="90"/>
             <field name="name">miss.rose.sale.order.list</field>
             <field name="model">sale.order</field>
             <field name="arch" type="xml">
@@ -360,6 +375,7 @@
         </record>
 
         <record id="view_miss_rose_sale_order_graph" model="ir.ui.view">
+            <field name="priority" eval="90"/>
             <field name="name">miss.rose.sale.order.graph</field>
             <field name="model">sale.order</field>
             <field name="arch" type="xml">
@@ -372,6 +388,7 @@
         </record>
 
         <record id="view_miss_rose_sale_order_pivot" model="ir.ui.view">
+            <field name="priority" eval="90"/>
             <field name="name">miss.rose.sale.order.pivot</field>
             <field name="model">sale.order</field>
             <field name="arch" type="xml">
@@ -385,6 +402,7 @@
         </record>
 
         <record id="view_miss_rose_sale_order_search" model="ir.ui.view">
+            <field name="priority" eval="90"/>
             <field name="name">miss.rose.sale.order.search</field>
             <field name="model">sale.order</field>
             <field name="arch" type="xml">

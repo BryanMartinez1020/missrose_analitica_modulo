@@ -1,6 +1,6 @@
 {
     'name': 'Miss Rose Analítica',
-    'version': '1.0',
+    'version': '18.0.1.3.0',
     'summary': 'Customer Analysis and Dashboard for Miss Rose',
     'description': 'A module for analyzing customer data and providing an interactive dashboard.',
     'category': 'Sales/CRM',
@@ -20,7 +20,11 @@
         'views/menu.xml',
     ],
     'assets': {
+        'spreadsheet.o_spreadsheet': [
+            'missrose_analitica_modulo/static/src/dashboard/dashboard_action.js',
+        ],
         'web.assets_backend': [
+            'missrose_analitica_modulo/static/src/dashboard/dashboard_loader.js',
             'missrose_analitica_modulo/static/src/css/style.css',
             'missrose_analitica_modulo/static/src/views/invoice_period_list.js',
             'missrose_analitica_modulo/static/src/views/invoice_period_list.xml',
