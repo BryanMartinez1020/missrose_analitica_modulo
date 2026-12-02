@@ -6,7 +6,7 @@
     'category': 'Sales/CRM',
     'author': 'Your Name',
     'website': 'https://www.example.com',
-    'depends': ['base', 'web', 'crm', 'sale', 'account', 'board', 'spreadsheet_dashboard', 'stock'],
+    'depends': ['base', 'web', 'crm', 'sale', 'account', 'board', 'spreadsheet_dashboard', 'stock', 'point_of_sale'],
     'data': [
         'security/security.xml',
         'security/ir.model.access.csv',

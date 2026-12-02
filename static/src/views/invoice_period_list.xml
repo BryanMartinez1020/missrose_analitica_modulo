@@ -23,13 +23,17 @@
                                 t-att-value="year" t-att-selected="period.year === year" t-out="year"/>
                     </select>
                 </label>
-                <label t-if="hasInvoiceTypes" class="d-flex align-items-center gap-2 fw-semibold mb-0">
-                    <span>Tipo de factura</span>
+                <label t-if="hasInvoiceTypes || canReadPosTickets" class="d-flex align-items-center gap-2 fw-semibold mb-0">
+                    <span>Tipo de comprobante</span>
                     <select class="form-select w-auto" t-on-change="changeInvoiceType">
-                        <option value="" t-att-selected="!activeInvoiceType">Todos los tipos</option>
-                        <option t-foreach="invoiceTypes" t-as="type" t-key="type.code"
-                                t-att-value="type.code" t-att-selected="activeInvoiceType?.invoiceType === type.code"
-                                t-out="type.label"/>
+                        <option value="" t-att-selected="!selectedInvoiceType">Todas las facturas</option>
+                        <t t-if="hasInvoiceTypes">
+                            <option t-foreach="invoiceTypes" t-as="type" t-key="type.code"
+                                    t-att-value="type.code" t-att-selected="selectedInvoiceType === type.code"
+                                    t-out="type.label"/>
+                        </t>
+                        <option t-if="canReadPosTickets" value="pos_tickets"
+                                t-att-selected="selectedInvoiceType === 'pos_tickets'">Solo tickets de Punto de Venta</option>
                     </select>
                 </label>
                 <label class="d-flex align-items-center gap-2 fw-semibold mb-0">

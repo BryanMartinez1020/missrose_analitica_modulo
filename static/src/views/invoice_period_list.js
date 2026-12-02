@@ -1,9 +1,11 @@
 /** @odoo-module **/
 
 import { onWillStart, useState } from "@odoo/owl";
+import { serializeDateTime } from "@web/core/l10n/dates";
 import { localization } from "@web/core/l10n/localization";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
+import { user } from "@web/core/user";
 import { useBus, useService } from "@web/core/utils/hooks";
 import { ListController } from "@web/views/list/list_controller";
 import { listView } from "@web/views/list/list_view";
@@ -13,6 +15,8 @@ const PERIOD_FILTER = "miss_rose_invoice_period";
 const INVOICE_TOTAL = "amount_total_signed";
 const DOCUMENT_TYPE = "l10n_latam_document_type_id";
 const INVOICE_TYPE_FILTER = "miss_rose_invoice_type";
+const POS_TICKETS = "pos_tickets";
+const MODULE = "missrose_analitica_modulo";
 
 class MissRoseInvoiceListController extends ListController {
     static template = "missrose_analitica_modulo.InvoicePeriodList";
@@ -21,7 +25,10 @@ class MissRoseInvoiceListController extends ListController {
         super.setup();
         this.orm = useService("orm");
         this.searchModel = this.env.searchModel;
-        const now = DateTime.local();
+        this.isPosTicketList = this.props.resModel === "pos.order";
+        this.dateField = this.isPosTicketList ? "date_order" : "invoice_date";
+        this.posTimezone = this.props.context?.tz || user.context.tz || "UTC";
+        const now = this.isPosTicketList ? DateTime.now().setZone(this.posTimezone) : DateTime.local();
         this.currentYear = String(now.year);
         this.months = Array.from({ length: 12 }, (_, index) => ({
             value: String(index + 1),
@@ -35,6 +42,7 @@ class MissRoseInvoiceListController extends ListController {
             { code: "03", label: _t("Crédito fiscal") },
         ];
         this.hasInvoiceTypes = false;
+        this.canReadPosTickets = this.isPosTicketList;
         const activePeriod = this.activePeriod?.invoicePeriod;
         this.period = useState({ month: activePeriod?.month || "", year: activePeriod?.year || "" });
         useBus(this.searchModel, "update", () => {
@@ -48,18 +56,26 @@ class MissRoseInvoiceListController extends ListController {
         this.appliedPeriod = activePeriod;
 
         onWillStart(async () => {
-            const groupBy = "invoice_date:year";
-            const [{ groups }, fields] = await Promise.all([
+            const groupBy = `${this.dateField}:year`;
+            const [{ groups }, fields, canReadPosTickets] = await Promise.all([
                 this.orm.webReadGroup(
                     this.props.resModel, this.searchModel.globalDomain, [], [groupBy],
                     { context: this.props.context }
                 ),
-                this.orm.call(this.props.resModel, "fields_get", [[DOCUMENT_TYPE]], {
+                this.isPosTicketList ? {} : this.orm.call(this.props.resModel, "fields_get", [[DOCUMENT_TYPE]], {
                     attributes: ["type"], context: this.props.context,
                 }),
+                this.isPosTicketList || user.checkAccessRight("pos.order", "read"),
             ]);
             this.hasInvoiceTypes = DOCUMENT_TYPE in fields;
-            const years = groups.map((group) => group.__range?.[groupBy]?.from?.slice(0, 4));
+            this.canReadPosTickets = canReadPosTickets;
+            const years = groups.map((group) => {
+                const start = group.__range?.[groupBy]?.from;
+                if (start && this.isPosTicketList) {
+                    return String(DateTime.fromSQL(start, { zone: "UTC" }).setZone(this.posTimezone).year);
+                }
+                return start?.slice(0, 4);
+            });
             this.years = [...new Set([this.currentYear, this.period.year, ...years].filter(Boolean))]
                 .sort((a, b) => Number(b) - Number(a));
         });
@@ -91,8 +107,18 @@ class MissRoseInvoiceListController extends ListController {
         )[0];
     }
 
-    changeInvoiceType(event) {
-        const selected = this.invoiceTypes.find(({ code }) => code === event.target.value);
+    get selectedInvoiceType() {
+        return this.isPosTicketList ? POS_TICKETS : this.activeInvoiceType?.invoiceType || "";
+    }
+
+    async changeInvoiceType(event) {
+        const value = event.target.value;
+        if (this.isPosTicketList || value === POS_TICKETS) {
+            const action = this.isPosTicketList ? "action_miss_rose_invoicing" : "action_miss_rose_pos_tickets";
+            await this.actionService.doAction(`${MODULE}.${action}`, { stackPosition: "replaceCurrentAction" });
+            return;
+        }
+        const selected = this.invoiceTypes.find(({ code }) => code === value);
         const previous = this.activeInvoiceType;
         if (previous && selected) {
             this.searchModel.blockNotification = true;
@@ -116,21 +142,28 @@ class MissRoseInvoiceListController extends ListController {
 
     get amountOrder() {
         const first = this.model.root?.orderBy[0];
-        return first?.name === INVOICE_TOTAL && !first.asc ? "highest" : "";
+        return first?.name === this.totalField && !first.asc ? "highest" : "";
+    }
+
+    get totalField() {
+        return this.isPosTicketList ? "amount_total" : INVOICE_TOTAL;
     }
 
     async changeAmountOrder(event) {
         const orderBy = event.target.value === "highest"
             ? [
-                { name: INVOICE_TOTAL, asc: false },
-                { name: "commercial_partner_id", asc: true },
+                { name: this.totalField, asc: false },
+                { name: this.isPosTicketList ? "partner_id" : "commercial_partner_id", asc: true },
                 ...this.archInfo.defaultOrder,
             ]
             : this.archInfo.defaultOrder;
         await this.model.root.load({ offset: 0, orderBy });
     }
 
-    async openRecord(record) {
+    async openRecord(record, force = false) {
+        if (this.isPosTicketList) {
+            return super.openRecord(record, force);
+        }
         await this.actionService.doAction("account.action_move_out_invoice_type", {
             viewType: "form",
             props: { resId: record.resId },
@@ -156,15 +189,19 @@ class MissRoseInvoiceListController extends ListController {
             this.searchModel.deactivateGroup(previous.groupId);
         }
         if (year) {
-            const start = DateTime.fromObject({ year: Number(year), month: Number(month) || 1 });
+            const start = DateTime.fromObject(
+                { year: Number(year), month: Number(month) || 1 },
+                this.isPosTicketList ? { zone: this.posTimezone } : {}
+            );
             const end = start.plus(month ? { months: 1 } : { years: 1 });
+            const serialize = this.isPosTicketList ? serializeDateTime : (date) => date.toISODate();
             const monthName = this.months.find((option) => option.value === month)?.label;
             this.searchModel.createNewFilters([{
                 name: PERIOD_FILTER,
                 description: monthName ? `${monthName} ${year}` : _t("Año %s", year),
                 domain: [
-                    ["invoice_date", ">=", start.toISODate()],
-                    ["invoice_date", "<", end.toISODate()],
+                    [this.dateField, ">=", serialize(start)],
+                    [this.dateField, "<", serialize(end)],
                 ],
                 invoicePeriod: { month, year },
             }]);
